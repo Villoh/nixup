@@ -59,6 +59,7 @@ Or add it to your flake and put `inputs.nixup.packages.${system}.default` in `en
 ```bash
 nixup                    # same as `nixup check`: what is outdated, changes nothing
 nixup check --review     # plus upstream commits and release notes
+nixup check ripgrep       # only that entry (input, package, Flatpak app ID or profile entry), even if up to date
 nixup update             # inputs: update flake.lock in a scratch copy, show what moved, ask, write;
                          # then your own packages one by one, after reviewing each;
                          # then Flatpak and nix profile, one question each

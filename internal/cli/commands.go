@@ -20,7 +20,7 @@ func runCheck(args []string, d Deps) int {
 	asJSON := fs.Bool("json", false, "machine-readable output")
 	md := fs.Bool("markdown", false, "Markdown output (PR body, CI summary)")
 	review := fs.Bool("review", false, "include upstream changes for outdated entries")
-	_, repo, code, ok := d.setup(fs, dir, args)
+	names, repo, code, ok := d.setup(fs, dir, args)
 	if !ok {
 		return code
 	}
@@ -39,6 +39,21 @@ func runCheck(args []string, d Deps) int {
 	}
 
 	rows := (&check.Checker{R: d.R, GH: d.GH}).All(repo, sections, *review)
+	if len(names) > 0 { // shortcut: filters after checking everything, so it is not faster; scope it down with --source
+		var picked []check.Row
+		for _, n := range names {
+			before := len(picked)
+			for _, r := range rows {
+				if r.Name == n {
+					picked = append(picked, r)
+				}
+			}
+			if len(picked) == before {
+				return d.fail(fmt.Errorf("%s: not found (see 'nixup list')", n))
+			}
+		}
+		rows, *all = picked, true // asked by name: show it even when up to date
+	}
 	switch {
 	case *asJSON:
 		b, _ := json.MarshalIndent(rows, "", "  ")

@@ -59,6 +59,7 @@ O añádelo a tu flake y mete `inputs.nixup.packages.${system}.default` en `envi
 ```bash
 nixup                    # igual que `nixup check`: qué está desactualizado, no cambia nada
 nixup check --review     # además, commits y release notes de upstream
+nixup check ripgrep       # solo esa entrada (input, paquete, ID de Flatpak o entrada de profile), aunque esté al día
 nixup update             # inputs: actualiza flake.lock en una copia temporal, enseña qué se ha movido, pregunta y escribe;
                          # después tus propios paquetes uno a uno, tras revisar cada uno;
                          # después Flatpak y nix profile, con una pregunta cada uno

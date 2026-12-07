@@ -153,6 +153,18 @@ func TestCheckExitCodeAndJSON(t *testing.T) {
 	}
 }
 
+func TestCheckByName(t *testing.T) {
+	f := newFixture(t, map[string]string{"np": "o/np@#aaa"})
+	f.e.Head("o/np", "", "aaa")
+	// asked by name: shown even though it is up to date
+	if code := f.run("check", "-C", f.repo, "--source", "inputs", "np"); code != exit.OK || !strings.Contains(f.out.String(), "np") {
+		t.Errorf("code %d\n%s%s", code, f.out, f.errb)
+	}
+	if code := f.run("check", "-C", f.repo, "--source", "inputs", "nope"); code != exit.Error || !strings.Contains(f.errb.String(), "not found") {
+		t.Errorf("unknown name: code %d\n%s", code, f.errb)
+	}
+}
+
 func TestCheckErrorExitCode(t *testing.T) {
 	f := newFixture(t, map[string]string{"np": "o/np@#aaa"})
 	f.e.Run.On(run.Rule{Prefix: "git ls-remote", Fail: os.ErrDeadlineExceeded, Err: "fatal: timeout\n"})
