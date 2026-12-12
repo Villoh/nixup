@@ -132,36 +132,83 @@ func plural(n int, one, many string) string {
 	return fmt.Sprintf("%d %s", n, many)
 }
 
-// lastWidth caps the last column so a long description does not wrap the table.
-const lastWidth = 72
+// minLastWidth is the least room the last column needs to be worth wrapping; on a terminal
+// narrower than that it is left to the terminal.
+const minLastWidth = 20
 
-// Table prints rows under a dim header row. Every column is as wide as its widest cell
-// and the last one is cut at lastWidth. color returns an SGR code for a cell, 0 for none.
+// wrap breaks s into lines of at most w runes at spaces (a longer word is split). w <= 0
+// leaves s whole.
+func wrap(s string, w int) []string {
+	if w <= 0 || utf8.RuneCountInString(s) <= w {
+		return []string{s}
+	}
+	var lines []string
+	cur := ""
+	for _, word := range strings.Fields(s) {
+		for utf8.RuneCountInString(word) > w {
+			if cur != "" {
+				lines = append(lines, cur)
+				cur = ""
+			}
+			r := []rune(word)
+			lines = append(lines, string(r[:w]))
+			word = string(r[w:])
+		}
+		switch {
+		case cur == "":
+			cur = word
+		case utf8.RuneCountInString(cur)+1+utf8.RuneCountInString(word) <= w:
+			cur += " " + word
+		default:
+			lines = append(lines, cur)
+			cur = word
+		}
+	}
+	if cur != "" {
+		lines = append(lines, cur)
+	}
+	return lines
+}
+
+// Table prints rows under a dim header row. Every column but the last is as wide as its widest
+// cell; the last one is wrapped to what is left of the terminal's width, under its own
+// column, and is never cut. Without a known width, or with too little room, nothing wraps. color returns an SGR code
+// for a cell, 0 for none.
 func Table(t *ui.Term, header []string, rows [][]string, color func(row, col int) int) {
 	last := len(header) - 1
-	cut := func(c int, s string) string {
-		if r := []rune(s); c == last && len(r) > lastWidth {
-			return string(r[:lastWidth-1]) + "…"
-		}
-		return s
-	}
 	width := make([]int, len(header))
 	for _, r := range append([][]string{header}, rows...) {
-		for c, s := range r {
-			width[c] = max(width[c], utf8.RuneCountInString(cut(c, s)))
+		for c := 0; c < last && c < len(r); c++ {
+			width[c] = max(width[c], utf8.RuneCountInString(r[c]))
 		}
+	}
+	indent := 0
+	for c := 0; c < last; c++ {
+		indent += width[c] + 2
+	}
+	room := 0
+	if t.Width-indent >= minLastWidth {
+		room = t.Width - indent
 	}
 	line := func(r []string, paint func(c int, s string) string) {
 		var b strings.Builder
-		for c, s := range r {
-			s = cut(c, s)
-			pad := strings.Repeat(" ", width[c]-utf8.RuneCountInString(s))
-			if c < last {
-				pad += "  "
+		for c := 0; c < last; c++ {
+			s := ""
+			if c < len(r) {
+				s = r[c]
 			}
-			b.WriteString(paint(c, s) + pad)
+			b.WriteString(paint(c, s) + strings.Repeat(" ", width[c]-utf8.RuneCountInString(s)+2))
 		}
+		tail := ""
+		if last < len(r) {
+			tail = r[last]
+		}
+		parts := wrap(tail, room)
+		b.WriteString(paint(last, parts[0]))
 		t.Println(strings.TrimRight(b.String(), " "))
+		for _, p := range parts[1:] {
+			t.Println(strings.Repeat(" ", indent) + paint(last, p))
+		}
 	}
 	line(header, func(_ int, s string) string { return t.Paint(s, 2) })
 	for i, r := range rows {

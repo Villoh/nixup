@@ -13,6 +13,9 @@ type Term struct {
 	Out, Err io.Writer
 	In       io.Reader
 	Color    bool
+	// Width is the terminal's width in columns; 0 when unknown or not a terminal, where long
+	// lines are left alone.
+	Width int
 	// Interactive is true when questions can be answered. Without it every Confirm is "no":
 	// unattended runs must opt in with -y.
 	Interactive bool
@@ -23,7 +26,8 @@ type Term struct {
 // Stdio is the process's real terminal.
 func Stdio() *Term {
 	return &Term{Out: os.Stdout, Err: os.Stderr, In: os.Stdin,
-		Color: colorEnabled(isTTY(os.Stdout), os.Getenv), Interactive: isTTY(os.Stdin)}
+		Color: colorEnabled(isTTY(os.Stdout), os.Getenv), Interactive: isTTY(os.Stdin),
+		Width: termWidth(os.Stdout)}
 }
 
 // colorEnabled follows https://no-color.org: any non-empty NO_COLOR turns color off, as does

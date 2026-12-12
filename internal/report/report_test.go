@@ -123,21 +123,57 @@ func TestTextEverythingUpToDate(t *testing.T) {
 	}
 }
 
-func TestTableColumnsAndCuts(t *testing.T) {
+func TestTableColumnsAndNoCutWithoutWidth(t *testing.T) {
 	term, out, _ := testutil.Term("")
+	long := strings.Repeat("d", 100)
 	report.Table(term, []string{"A", "B", "LAST"}, [][]string{
-		{"ünïcode", "x", strings.Repeat("d", 100)},
+		{"ünïcode", "x", long},
 		{"a", "", ""},
 	}, nil)
 	l := lines(out.String())
 	if col(l[0], "B") != col(l[1], "x") || col(l[1], "x") != len("ünïcode")-2+2 {
 		t.Errorf("columns as wide as their widest cell, counted in runes:\n%s", out)
 	}
-	if !strings.HasSuffix(l[1], strings.Repeat("d", 71)+"…") || strings.Contains(l[1], strings.Repeat("d", 72)) {
-		t.Errorf("the last column is cut:\n%s", out)
+	if !strings.HasSuffix(l[1], long) || strings.Contains(out.String(), "…") {
+		t.Errorf("no terminal width: the last column is left whole:\n%s", out)
 	}
 	if l[2] != "a" {
 		t.Errorf("empty cells leave no trailing spaces: %q", l[2])
+	}
+}
+
+func TestTableWrapsLastColumnToTheTerminal(t *testing.T) {
+	term, out, _ := testutil.Term("")
+	term.Width = 40
+	note := "nixpkgs has herdr-core 0.1.23: pkgs.herdr-core could replace this package"
+	report.Table(term, []string{"A", "LAST"}, [][]string{{"name", note}}, nil)
+	l := lines(out.String())
+	if len(l) < 3 {
+		t.Fatalf("the note wraps onto continuation lines:\n%s", out)
+	}
+	var got []string
+	for i, ln := range l[1:] {
+		if n := len([]rune(ln)); n > 40 {
+			t.Errorf("line %d is %d columns, terminal is 40:\n%s", i, n, out)
+		}
+		if i > 0 && !strings.HasPrefix(ln, strings.Repeat(" ", col(l[0], "LAST"))) {
+			t.Errorf("continuation lines stay under their column: %q", ln)
+		}
+		got = append(got, strings.Fields(ln)...)
+	}
+	if strings.Contains(out.String(), "…") || strings.Join(got[1:], " ") != note {
+		t.Errorf("nothing is cut: %q", got)
+	}
+}
+
+func TestTableSplitsAWordLongerThanTheColumn(t *testing.T) {
+	term, out, _ := testutil.Term("")
+	term.Width = 30
+	report.Table(term, []string{"A", "LAST"}, [][]string{{"n", strings.Repeat("x", 60)}}, nil)
+	for _, ln := range lines(out.String()) {
+		if len([]rune(ln)) > 30 {
+			t.Errorf("line wider than the terminal: %q", ln)
+		}
 	}
 }
 
